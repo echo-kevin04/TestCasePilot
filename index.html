@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>TestCasePilot · 基于大模型的 PRD 智能测试用例生成与评审助手</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top SaaS Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <rect x="3" y="4" width="22" height="20" rx="5" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M8.5 11.5L11.5 14.5L19.5 8.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M8.5 18.5H19.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-row">
+            <h1>TestCasePilot</h1>
+            <span class="ver-badge">v1.0</span>
+          </div>
+          <p class="brand-sub">PRD 智能测试用例生成 · 测试左移风险预审 · 一键导出 Excel / 禅道 / MeterSphere</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span class="mode-pill" id="header-mode-pill">
+          <span class="status-dot"></span>
+          <span id="header-mode-text">演示模式（免 API Key）</span>
+        </span>
+        <button class="btn btn-secondary btn-sm" id="btn-open-prompt-drawer">
+          🧠 Prompt 引擎
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-open-api-modal">
+          ⚡ API 配置
+        </button>
+        <div class="export-dropdown" id="export-dropdown">
+          <button class="btn btn-primary btn-sm" id="btn-export-menu" aria-haspopup="true" aria-expanded="false">
+            📥 导出用例 / 清单 ▾
+          </button>
+          <div class="dropdown-menu" id="export-menu-list" hidden>
+            <button type="button" class="dropdown-item" data-export="xlsx-std">
+              <strong>📊 导出标准 Excel (.xlsx)</strong>
+              <span>含用例明细 + PRD 风险预审双 Sheet，带样式与冻结首行</span>
+            </button>
+            <button type="button" class="dropdown-item" data-export="xlsx-zentao">
+              <strong>🧩 导出禅道 ZenTao 兼容 (.xlsx)</strong>
+              <span>严格匹配禅道导入列名（所属模块/步骤/预期/优先级）</span>
+            </button>
+            <button type="button" class="dropdown-item" data-export="xlsx-ms">
+              <strong>🧪 导出 MeterSphere 兼容 (.xlsx)</strong>
+              <span>严格匹配 MeterSphere 导入格式（含等级与评审状态）</span>
+            </button>
+            <div class="dropdown-divider"></div>
+            <button type="button" class="dropdown-item" data-export="md-checklist">
+              <strong>📝 导出 Markdown 验收清单 (.md)</strong>
+              <span>带 - [ ] 勾选框与 P0 覆盖统计，适合贴飞书 / 钉钉 / GitHub</span>
+            </button>
+            <button type="button" class="dropdown-item" data-export="md-xmind">
+              <strong>🗺️ 导出思维导图大纲 (.md)</strong>
+              <span>树状结构 Markdown，可直接导入 XMind 生成脑图</span>
+            </button>
+          </div>
+        </div>
+        <button class="btn btn-icon" id="btn-theme-toggle" title="切换浅色 / 深色主题" aria-label="切换浅色或深色主题">
+          <svg id="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
+          </svg>
+          <svg id="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" hidden>
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Split-Pane Workspace -->
+    <main class="workspace">
+      <!-- ==================== LEFT PANE: PRD & METHODOLOGY ==================== -->
+      <aside class="pane-left">
+        <!-- Preset PRD Selector -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>1. 输入或加载 PRD 需求文档</h2>
+              <p class="panel-sub">一键加载 3 套通用企业级示例需求，或粘贴/上传你的 `.md/.txt` PRD</p>
+            </div>
+            <label class="btn btn-secondary btn-xs file-label" title="上传本地 Markdown 或 TXT 需求文档">
+              📂 上传 PRD
+              <input type="file" id="input-prd-file" accept=".md,.txt,.markdown" hidden />
+            </label>
+          </div>
+
+          <div class="preset-btn-row" id="preset-btn-row">
+            <button type="button" class="preset-chip active" data-preset="oa_procurement">① OA 采购审批流</button>
+            <button type="button" class="preset-chip" data-preset="ai_agent_qa">② AI 智能体问答</button>
+            <button type="button" class="preset-chip" data-preset="device_video_rollcall">③ 设备巡检与视频点名</button>
+          </div>
+
+          <div class="prd-textarea-wrap">
+            <textarea id="prd-input" rows="12" placeholder="在此粘贴任意产品需求文档（PRD）、用户故事、接口说明或功能规则..."></textarea>
+            <div class="prd-meta-bar">
+              <span id="prd-char-count">0 字</span>
+              <div style="display:flex; gap:8px; align-items:center">
+                <label class="inline-select">
+                  目标端：
+                  <select id="target-platform">
+                    <option value="Web + 移动端">Web + 移动端</option>
+                    <option value="Web SaaS 后台">Web SaaS 后台</option>
+                    <option value="iOS / Android / 小程序">iOS / Android / 小程序</option>
+                    <option value="AI 智能体 / API">AI 智能体 / API</option>
+                  </select>
+                </label>
+                <button type="button" class="btn-link" id="btn-clear-prd">清空</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Black-Box Testing Methodologies -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <div>
+              <h2>2. 黑盒测试方法论矩阵</h2>
+              <p class="panel-sub">勾选后将动态编译进结构化 Prompt 引擎，确保高危场景零遗漏</p>
+            </div>
+            <button type="button" class="btn-link" id="btn-toggle-all-methods">全选 / 反选</button>
+          </div>
+
+          <div class="method-grid" id="method-grid">
+            <label class="method-card checked">
+              <input type="checkbox" value="等价类划分" checked />
+              <div class="method-title">等价类划分</div>
+              <div class="method-desc">有效/无效输入全覆盖</div>
+            </label>
+            <label class="method-card checked">
+              <input type="checkbox" value="边界值分析" checked />
+              <div class="method-title">边界值分析</div>
+              <div class="method-desc">临界金额/字数/人数极值</div>
+            </label>
+            <label class="method-card checked">
+              <input type="checkbox" value="状态迁移" checked />
+              <div class="method-title">状态迁移</div>
+              <div class="method-desc">审批流/撤回/离线同步</div>
+            </label>
+            <label class="method-card checked">
+              <input type="checkbox" value="权限越权校验" checked />
+              <div class="method-title">权限越权校验</div>
+              <div class="method-desc">水平/垂直/跨部门越权</div>
+            </label>
+            <label class="method-card checked">
+              <input type="checkbox" value="异常流/弱网兜底" checked />
+              <div class="method-title">异常流/弱网兜底</div>
+              <div class="method-desc">断网/超时/连点幂等防重</div>
+            </label>
+            <label class="method-card checked">
+              <input type="checkbox" value="安全输入校验" checked />
+              <div class="method-title">安全输入校验</div>
+              <div class="method-desc">XSS/SQL注入/Prompt注入</div>
+            </label>
+          </div>
+        </section>
+
+        <!-- Run Mode & Generate CTA -->
+        <section class="panel-card generate-card">
+          <div class="gen-mode-row">
+            <div class="seg-control" id="gen-mode-switch">
+              <button type="button" class="seg-opt active" data-mode="demo">🎬 演示模式（免 Key）</button>
+              <button type="button" class="seg-opt" data-mode="api">⚡ 真实大模型生成</button>
+            </div>
+            <select id="gen-count-select" title="期望生成用例数量（真实 API 模式生效）">
+              <option value="12">约 12 条（快速）</option>
+              <option value="15" selected>约 15 条（推荐）</option>
+              <option value="20">约 20 条（深度）</option>
+            </select>
+          </div>
+
+          <div class="api-mini-status" id="api-mini-status" hidden>
+            <span id="api-mini-text">未配置 API Key，点击右侧设置</span>
+            <button type="button" class="btn-link" id="btn-inline-api-cfg">去配置 API</button>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block btn-lg" id="btn-generate">
+            ✨ 智能生成测试用例与 PRD 风险分析
+          </button>
+
+          <div class="gen-progress-wrap" id="gen-progress-wrap" hidden>
+            <div class="gen-progress-top">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="gen-progress-text">正在解析 PRD 并按方法论流式生成用例...</span>
+              <button type="button" class="btn-link danger" id="btn-stop-gen">停止</button>
+            </div>
+            <div class="progress-bar"><div class="progress-inner" id="gen-progress-inner"></div></div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- ==================== RIGHT PANE: REVIEW & EXPORT WORKBENCH ==================== -->
+      <section class="pane-right">
+        <!-- Top Coverage & Review Progress Dashboard -->
+        <div class="stats-strip" id="stats-strip">
+          <article class="stat-box">
+            <div class="stat-lbl">生成用例总数</div>
+            <div class="stat-val" id="stat-total">0</div>
+            <div class="stat-sub" id="stat-priority-breakdown">P0: 0 · P1: 0 · P2: 0</div>
+          </article>
+          <article class="stat-box">
+            <div class="stat-lbl">方法论维度覆盖</div>
+            <div class="stat-val" id="stat-dim-cov">0 / 6</div>
+            <div class="stat-sub" id="stat-dim-sub">覆盖全部已选黑盒维度</div>
+          </article>
+          <article class="stat-box">
+            <div class="stat-lbl">PRD 需求风险预警（测试左移）</div>
+            <div class="stat-val warn-text" id="stat-risk-cnt">0</div>
+            <div class="stat-sub" id="stat-risk-sub">开发前提前暴露需求模糊点</div>
+          </article>
+          <article class="stat-box">
+            <div class="stat-lbl">用例评审通过率</div>
+            <div class="stat-val ok-text" id="stat-review-pct">0%</div>
+            <div class="review-mini-bar">
+              <div class="rmb-pass" id="rmb-pass" style="width:0%"></div>
+              <div class="rmb-edit" id="rmb-edit" style="width:0%"></div>
+            </div>
+            <div class="stat-sub" id="stat-review-sub">通过 0 · 待改 0 · 待评 0</div>
+          </article>
+        </div>
+
+        <!-- Shift-Left PRD Ambiguity & Risk Alerts -->
+        <article class="panel-card risks-panel" id="risks-panel">
+          <div class="panel-head">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
+              <h2>🔍 PRD 需求漏洞与模糊点预审（测试左移）</h2>
+              <span class="pill pill-amber" id="risk-badge-count">0 条风险</span>
+            </div>
+            <button type="button" class="btn-link" id="btn-toggle-risks">收起 / 展开</button>
+          </div>
+          <div class="risks-grid" id="risks-grid"></div>
+        </article>
+
+        <!-- Test Case Review Table Card -->
+        <article class="panel-card table-panel">
+          <div class="panel-head table-head-wrap">
+            <div>
+              <h2>📋 结构化测试用例评审台</h2>
+              <p class="panel-sub">支持行内一键通过/待修改标记、点击编辑修改任意字段、新增自定义用例及多格式导出</p>
+            </div>
+            <div class="batch-actions">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-add-manual-case">+ 手动增补用例</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-batch-approve">✅ 全部标为已通过</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-batch-reset">重置评审态</button>
+            </div>
+          </div>
+
+          <!-- Dimension Pills & Filters -->
+          <div class="filter-bar">
+            <select id="filter-priority" aria-label="按优先级筛选">
+              <option value="">全部优先级</option>
+              <option value="P0">P0（核心阻断）</option>
+              <option value="P1">P1（重要功能）</option>
+              <option value="P2">P2（一般/优化）</option>
+            </select>
+            <select id="filter-dimension" aria-label="按测试维度筛选">
+              <option value="">全部测试维度</option>
+              <option value="等价类划分">等价类划分</option>
+              <option value="边界值分析">边界值分析</option>
+              <option value="状态迁移">状态迁移</option>
+              <option value="权限越权校验">权限越权校验</option>
+              <option value="异常流/弱网兜底">异常流/弱网兜底</option>
+              <option value="安全输入校验">安全输入校验</option>
+            </select>
+            <select id="filter-review" aria-label="按评审状态筛选">
+              <option value="">全部评审状态</option>
+              <option value="pending">待评审</option>
+              <option value="approved">审核通过</option>
+              <option value="needs_edit">待修改</option>
+            </select>
+            <input type="search" id="filter-search" placeholder="搜索编号、模块、用例标题、步骤或预期结果..." />
+          </div>
+
+          <div class="table-wrap">
+            <table class="tc-table">
+              <thead>
+                <tr>
+                  <th style="width:94px">编号</th>
+                  <th style="width:105px">所属模块</th>
+                  <th style="min-width:190px">用例标题 &amp; 维度</th>
+                  <th style="width:62px">等级</th>
+                  <th style="min-width:155px">前置条件</th>
+                  <th style="min-width:210px">操作步骤</th>
+                  <th style="min-width:205px">预期结果</th>
+                  <th style="width:142px">评审状态</th>
+                  <th style="width:76px">操作</th>
+                </tr>
+              </thead>
+              <tbody id="tc-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== SLIDE-OVER DRAWER: STRUCTURED PROMPT ENGINE ==================== -->
+  <div class="drawer-backdrop" id="prompt-drawer-backdrop" hidden></div>
+  <aside class="drawer" id="prompt-drawer" aria-label="内置结构化 Prompt 引擎" hidden>
+    <div class="drawer-header">
+      <div>
+        <h3>🧠 内置结构化 Prompt 引擎（可实时查看与编辑）</h3>
+        <p class="panel-sub">将资深测试工程师的黑盒测试方法论沉淀为可复用的 CO-STAR + JSON Schema 系统提示词</p>
+      </div>
+      <button type="button" class="btn btn-icon" id="btn-close-drawer" aria-label="关闭抽屉">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="prompt-meta-chips">
+        <span class="pill pill-indigo">结构化角色定义</span>
+        <span class="pill pill-sky" id="drawer-method-count">已动态注入 6 项方法论</span>
+        <span class="pill pill-emerald">强约束 JSON Schema 输出</span>
+        <span class="pill pill-amber">含测试左移 PRD 漏洞预审</span>
+      </div>
+
+      <div class="form-field">
+        <div class="field-label-row">
+          <label for="prompt-system-editor">System Prompt（随左侧方法论开关实时动态生成，支持手动编辑覆写）</label>
+          <span class="pill pill-slate" id="prompt-custom-tag" hidden>已自定义编辑</span>
+        </div>
+        <textarea id="prompt-system-editor" rows="18" class="code-textarea"></textarea>
+      </div>
+
+      <div class="drawer-actions">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-prompt">📋 复制 Prompt</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-prompt">↺ 恢复动态模板</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-save-prompt">保存并应用</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== MODAL 1: REAL LLM API CONFIG ==================== -->
+  <dialog class="modal" id="dialog-api-config">
+    <div class="modal-header">
+      <div>
+        <h3>⚡ 真实大模型 API 配置（OpenAI 兼容接口）</h3>
+        <p class="panel-sub">API Key 仅保存在本地内存，通过本机 server.py 代理请求目标接口（零跨域）</p>
+      </div>
+      <button type="button" class="btn btn-icon" data-close-dialog aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="preset-providers">
+        <span class="muted">一键填入平台地址：</span>
+        <button type="button" class="chip-sm" data-url="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
+        <button type="button" class="chip-sm" data-url="https://api.siliconflow.cn/v1" data-model="Qwen/Qwen2.5-72B-Instruct">硅基流动</button>
+        <button type="button" class="chip-sm" data-url="https://generativelanguage.googleapis.com/v1beta/openai" data-model="gemini-2.5-flash">Google Gemini</button>
+        <button type="button" class="chip-sm" data-url="https://dashscope.aliyuncs.com/compatible-mode/v1" data-model="qwen-plus">通义千问</button>
+        <button type="button" class="chip-sm" data-url="https://api.openai.com/v1" data-model="gpt-4o-mini">OpenAI</button>
+      </div>
+      <div class="form-field">
+        <label for="cfg-base-url">API Base URL</label>
+        <input type="url" id="cfg-base-url" value="https://api.deepseek.com/v1" placeholder="https://api.deepseek.com/v1" />
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label for="cfg-api-key">API Key</label>
+          <input type="password" id="cfg-api-key" placeholder="sk-xxxxxxxxxxxxxxxx" autocomplete="off" />
+        </div>
+        <div class="form-field">
+          <label for="cfg-model">模型名称 (model)</label>
+          <input type="text" id="cfg-model" value="deepseek-chat" placeholder="如 deepseek-chat" />
+        </div>
+      </div>
+      <div id="api-ping-result" class="status-box" hidden></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-test-api-conn">🔌 测试连通性</button>
+        <button type="button" class="btn btn-primary" id="btn-save-api-cfg">保存配置并切换真实模式</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== MODAL 2: EDIT / ADD TEST CASE ==================== -->
+  <dialog class="modal modal-lg" id="dialog-edit-case">
+    <div class="modal-header">
+      <div>
+        <h3 id="edit-case-modal-title">编辑测试用例</h3>
+        <p class="panel-sub">支持在线修正步骤、预期结果与评审备注，导出 Excel / Markdown 时实时生效</p>
+      </div>
+      <button type="button" class="btn btn-icon" data-close-dialog aria-label="关闭">✕</button>
+    </div>
+    <form class="modal-body" id="form-edit-case">
+      <input type="hidden" id="edit-case-index" value="-1" />
+      <div class="form-grid-3">
+        <div class="form-field">
+          <label for="edit-id">用例编号 *</label>
+          <input type="text" id="edit-id" required />
+        </div>
+        <div class="form-field">
+          <label for="edit-module">所属模块 *</label>
+          <input type="text" id="edit-module" required />
+        </div>
+        <div class="form-field">
+          <label for="edit-priority">优先级 *</label>
+          <select id="edit-priority">
+            <option value="P0">P0（核心阻断）</option>
+            <option value="P1">P1（重要功能）</option>
+            <option value="P2">P2（一般/优化）</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label for="edit-title">用例标题 *</label>
+          <input type="text" id="edit-title" required />
+        </div>
+        <div class="form-field">
+          <label for="edit-dimension">测试维度 *</label>
+          <select id="edit-dimension">
+            <option value="等价类划分">等价类划分</option>
+            <option value="边界值分析">边界值分析</option>
+            <option value="状态迁移">状态迁移</option>
+            <option value="权限越权校验">权限越权校验</option>
+            <option value="异常流/弱网兜底">异常流/弱网兜底</option>
+            <option value="安全输入校验">安全输入校验</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field">
+        <label for="edit-precondition">前置条件</label>
+        <input type="text" id="edit-precondition" />
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label for="edit-steps">操作步骤 *</label>
+          <textarea id="edit-steps" rows="5" required></textarea>
+        </div>
+        <div class="form-field">
+          <label for="edit-expected">预期结果 *</label>
+          <textarea id="edit-expected" rows="5" required></textarea>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-field">
+          <label for="edit-review">评审状态</label>
+          <select id="edit-review">
+            <option value="pending">待评审</option>
+            <option value="approved">审核通过</option>
+            <option value="needs_edit">待修改</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="edit-notes">评审备注 / 缺陷关联</label>
+          <input type="text" id="edit-notes" placeholder="例如：需与后端确认错误码文案" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-dialog>取消</button>
+        <button type="submit" class="btn btn-primary">保存修改</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="assets/xlsx_writer.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
